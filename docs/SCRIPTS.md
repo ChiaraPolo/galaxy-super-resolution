@@ -28,3 +28,16 @@ Some generated CSV field names and filenames retain Italian identifiers. They
 are preserved to avoid breaking comparisons with archived results; Python
 source comments, function documentation, and public-facing descriptions are
 written in English.
+
+## Running on Windows
+
+The commands in the main README are one-line invocations compatible with PowerShell.
+Use the full path to the Python interpreter in `.venv\Scripts\python.exe`
+if you have not activated the environment.
+
+## Reproduction policy
+
+Keep all metric definitions unchanged when comparing with archived CSV
+results. Normalized RGB MSE, mean per-image PSNR, SSIM, 96-pixel central
+crops, the 48-pixel gradient disk and 72-pixel radial profile are distinct
+diagnostics. No output clipping is performed before numerical evaluation.

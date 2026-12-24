@@ -33,10 +33,10 @@ class SmoothedGradientL1(nn.Module):
     Differentiable with respect to the predicted image.
     """
     def __init__(self, sigma: float = 1.0):
-        """Initialize the module and its learnable layers or dataset metadata."""
+        """Register a fixed separable Gaussian kernel for RGB smoothing."""
         super().__init__()
         if sigma <= 0:
-            raise ValueError("sigma deve essere positivo")
+            raise ValueError("sigma must be positive")
         p = max(1, int(np.ceil(3 * sigma)))
         axis = torch.arange(-p, p + 1, dtype=torch.float32)
         g = torch.exp(-0.5 * (axis / sigma).square())
@@ -56,7 +56,7 @@ class SmoothedGradientL1(nn.Module):
         return gx, gy
 
     def forward(self, prediction: torch.Tensor, target: torch.Tensor):
-        """Combine MSE with a weighted spatial-gradient reconstruction penalty."""
+        """Return the gradient-only MAE term; training adds it to weighted MSE."""
         px, py = self.gradient(prediction)
         tx, ty = self.gradient(target)
         return 0.5 * ((px - tx).abs().mean() + (py - ty).abs().mean())
@@ -93,7 +93,7 @@ def train_epoch(model, loader, optimizer, mse_criterion, grad_criterion,
 
 
 def main():
-    """Parse command-line options and run the complete analysis workflow."""
+    """Train the exploratory MSE-plus-gradient CNN without reading test data."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--out", type=Path, default=Path("risultati_cnn_grad01"))
@@ -106,19 +106,19 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--num-workers", type=int, default=0)
     parser.add_argument("--grad-weight", type=float, default=0.1,
-                        help="lambda nella loss MSE + lambda*GradL1 (default 0.1)")
+                        help="Weight lambda in MSE + lambda*GradL1 (default 0.1)")
     parser.add_argument("--grad-sigma", type=float, default=1.0,
-                        help="Gaussian smoothing prima del gradiente, in pixel")
+                        help="Gaussian smoothing before gradient computation, in pixels")
     parser.add_argument("--max-train-batches", type=int, default=None)
     parser.add_argument("--max-val-batches", type=int, default=None)
     args = parser.parse_args()
     if (args.batch_size < 1 or args.epochs < 1 or args.lr <= 0 or
         args.grad_weight < 0 or args.grad_sigma <= 0 or args.num_workers < 0 or
         args.channels < 1 or args.blocks < 1):
-        parser.error("I valori numerici devono essere nei rispettivi intervalli validi")
+        parser.error("Numeric parameters must be within their allowed ranges")
     for n in [args.max_train_batches, args.max_val_batches]:
         if n is not None and n < 1:
-            parser.error("max-*-batches deve essere positivo")
+            parser.error("max-*-batches must be positive")
 
     random.seed(args.seed)
     np.random.seed(args.seed)
@@ -143,8 +143,8 @@ def main():
     print(f"Training pairs={len(train_set)} | validation={len(val_set)}")
     print(f"CNN: channels={args.channels}, blocks={args.blocks}, parametri={sum(p.numel() for p in model.parameters()):,}")
     print(f"Epochs={args.epochs} batch={args.batch_size} lr={args.lr:g} seed={args.seed}")
-    print(f"TRAIN LOSS = MSE + {args.grad_weight:g} * GradientL1(sigma={args.grad_sigma:g}, immagine intera)")
-    print("CHECKPOINT selezionato sulla MSE di validation, metrics are NOT clipped.")
+    print(f"TRAIN LOSS = MSE + {args.grad_weight:g} * GradientL1(sigma={args.grad_sigma:g}, full image)")
+    print("Checkpoint selected by validation MSE; evaluation metrics are NOT clipped.")
     if args.max_train_batches or args.max_val_batches:
         print("*** DRY-RUN MODE: limited batches, results are NOT scientific ***")
     (out / "configurazione.txt").write_text(

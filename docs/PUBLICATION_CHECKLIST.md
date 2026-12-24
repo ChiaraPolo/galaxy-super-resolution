@@ -1,11 +1,8 @@
 # Before making this repository public
 
 1. Confirm which optional experiments should be in the public main branch.
-2. Add full author credit and institutional affiliation (if desired); add a
-   valid `CITATION.cff` after the author name is confirmed.
-3. Choose a software license (e.g. MIT or BSD-3-Clause). **Do not assign a
-   license on the author's behalf.** A public GitHub repository does not
-   automatically authorize reuse.
+2. Check the author name in `CITATION.cff` (Chiara Polo); add an affiliation only if desired.
+3. Choose a software license (e.g. MIT or BSD-3-Clause). **No license has been assigned yet.** A public GitHub repository does not automatically authorize reuse.
 4. Check the original TNG-RealSR data license/usage rules, and do not upload
    dataset images without permission. Cite Miao et al.
 5. Never commit original raw data, private files, model checkpoints by

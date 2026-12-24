@@ -113,7 +113,7 @@ def plot_examples(data, models, device, indices, out):
 
 
 def main():
-    """Parse command-line options and run the complete analysis workflow."""
+    """Evaluate frozen checkpoints on test once, saving paired comparisons."""
     p=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--data',required=True,type=Path)
     p.add_argument('--cnn',required=True,type=Path,help='CNN32 seed42')
@@ -180,15 +180,15 @@ def main():
     rng=np.random.default_rng(2026)
     all_names=['bicubica']+list(models)
     lines=['FINAL TEST-SET EVALUATION -- no training or tuning',
-           f'Test images: {len(rows)} | split overlap checked using IDs derived from filenames',
+           f'Test images: {len(rows)} | filenames are matched within the test split',
            'RGB float32 /255; predictions are NOT clipped; SSIM data_range=1, channel_axis=2.',
            'Central SSIM on a 96x96 crop; RGB gradient MAE in the disk r=48, sigma=1;',
            'mean RGB radial profiles, annuli width 4px, r<72px (not calibrated photometry).',
            '95% bootstrap CIs over images at fixed model weights; seed variation not included.',
-           'All models and metrics were fixed before the first test evaluation.',
+           'Use only after all architecture and checkpoint decisions are finalized on validation.',
            '', 'CHECKPOINTS AND IDENTIFIERS']+manifest+['','MEANS +/- STANDARD DEVIATIONS ACROSS IMAGES']
     for name in all_names:
-        lines.append(f'\n{name}')
+        lines.append(f'\n{"bicubic" if name == "bicubica" else name}')
         for metric,_ in METRICS:
             vals=np.array([r[f'{name}_{metric}'] for r in rows])
             m,s=mean_std(vals)
@@ -204,7 +204,7 @@ def main():
             comparisons.append(('GAN', 'MSE_control'))
     lines += ['','PAIRED COMPARISONS; positive means the left-hand model is better']
     for first,second in comparisons:
-        lines.append(f'\n{first} vs {second}')
+        lines.append(f'\n{first} vs {"bicubic" if second == "bicubica" else second}')
         for metric,sign in METRICS:
             x=np.array([r[f'{first}_{metric}'] for r in rows],dtype=float)
             y=np.array([r[f'{second}_{metric}'] for r in rows],dtype=float)

@@ -47,7 +47,7 @@ def check_images(pairs, split: str):
     for lr_path, hr_path in pairs:
         with Image.open(lr_path) as im_lr, Image.open(hr_path) as im_hr:
             if im_lr.mode != "RGB" or im_hr.mode != "RGB":
-                raise ValueError(f"{split}/{lr_path.name}: formato non RGB")
+                raise ValueError(f"{split}/{lr_path.name}: non-RGB format")
             sizes.add((im_lr.size, im_hr.size))
             if im_hr.width != 2 * im_lr.width or im_hr.height != 2 * im_lr.height:
                 raise ValueError(f"{split}/{lr_path.name}: HR/LR size ratio is not 2")
@@ -92,7 +92,7 @@ def plot_histograms(lr_pixels, hr_pixels, dest: Path):
                xlim=(0, 255))
         ax.grid(alpha=0.2)
         ax.legend()
-    axes[0].set_ylabel("Densità normalizzata")
+    axes[0].set_ylabel("Normalized density")
     fig.savefig(dest, dpi=170)
     plt.close(fig)
 
@@ -118,7 +118,7 @@ def plot_examples(pairs, dest: Path):
 
 
 def main():
-    """Parse command-line options and run the complete analysis workflow."""
+    """Inspect paired files and generate exploratory dataset figures."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, required=True, help="Directory containing train/, val/, and test/")
     parser.add_argument("--out", type=Path, default=Path("analisi_dataset"))
@@ -139,13 +139,13 @@ def main():
         pairs = list_pairs(args.data.expanduser(), split)
         sizes = check_images(pairs, split)
         all_pairs[split] = pairs
-        line = f"{split:5}: {len(pairs):4} coppie | dimensions (LR, HR): {sorted(sizes)}"
+        line = f"{split:5}: {len(pairs):4} pairs | dimensions (LR, HR): {sorted(sizes)}"
         print(line)
         lines.append(line)
 
     subset = sample_subset(all_pairs["train"], args.sample_images, args.seed)
     lr, hr, per_image = measure_pixels(subset, args.pixels_per_image, args.seed)
-    lines.extend(("", f"Statistiche su {len(subset)} randomly selected TRAIN pairs",
+    lines.extend(("", f"Statistics from {len(subset)} randomly selected training pairs",
                   f"Sampled pixels per resolution: {len(lr)}", ""))
     for label, arr in (("LR", lr), ("HR", hr)):
         means = arr.mean(axis=0)
@@ -159,7 +159,7 @@ def main():
     # Use all pixels of each sampled image when comparing image-level means.
     mean_difference = np.array([hr_mean - lr_mean for _, lr_mean, hr_mean in per_image])
     line = (f"Mean across images of the differences (mean HR − mean LR): "
-            f"{mean_difference.mean():.2f} ± {mean_difference.std():.2f} livelli RGB")
+            f"{mean_difference.mean():.2f} ± {mean_difference.std():.2f} RGB levels")
     print(line)
     lines.append(line)
     lines.extend(("", "Note: PNG RGB intensities are not calibrated physical fluxes.",
@@ -169,7 +169,7 @@ def main():
     plot_examples(sample_subset(all_pairs["train"], args.examples, args.seed + 1),
                   args.out / "esempi_lr_bicubic_hr.png")
     (args.out / "statistiche.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"\nFile creati in: {args.out.resolve()}")
+    print(f"\nFiles saved to: {args.out.resolve()}")
     for name in ("statistiche.txt", "istogrammi_rgb.png", "esempi_lr_bicubic_hr.png"):
         print("  -", name)
 

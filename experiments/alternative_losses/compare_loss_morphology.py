@@ -15,8 +15,8 @@ import numpy as np
 
 METRICS = [
     ('Central SSIM', 'ssim_centro_cnn', +1, 'ΔCentral SSIM'),
-    ('Errore gradienti centrali', 'grad_mae_cnn', -1, 'MSE − gradloss (errore gradienti)'),
-    ('RMSE profilo radiale', 'profilo_rmse_cnn', -1, 'MSE − gradloss (errore profilo)'),
+    ('Central gradient error', 'grad_mae_cnn', -1, 'MSE − gradloss (gradient error)'),
+    ('Radial-profile RMSE', 'profilo_rmse_cnn', -1, 'MSE − gradloss (profile error)'),
 ]
 BIC_KEYS = ('ssim_centro_bic', 'grad_mae_bic', 'profilo_rmse_bic')
 
@@ -28,15 +28,15 @@ def load_csv(path: Path):
         required = {'filename', *(m[1] for m in METRICS), *BIC_KEYS}
         missing = required.difference(reader.fieldnames or [])
         if missing:
-            raise ValueError(f'{path}: colonne mancanti: {sorted(missing)}')
+            raise ValueError(f'{path}: missing columns: {sorted(missing)}')
         data = {}
         for row in reader:
             name = row['filename']
             if name in data:
-                raise ValueError(f'{path}: filename duplicato: {name}')
+                raise ValueError(f'{path}: duplicate filename: {name}')
             data[name] = {col: float(row[col]) for col in required if col != 'filename'}
     if not data:
-        raise ValueError(f'{path}: CSV vuoto')
+        raise ValueError(f'{path}: empty CSV')
     return data
 
 
@@ -54,34 +54,34 @@ def paired_bootstrap_mean(d: np.ndarray, rng: np.random.Generator, n: int):
 
 
 def main():
-    """Parse command-line options and run the complete analysis workflow."""
+    """Parse experiment options and execute the recorded analysis workflow."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--mse', type=Path, required=True, help='CSV analisi_morfologica_mse20')
-    parser.add_argument('--grad', type=Path, required=True, help='CSV analisi_morfologica_grad01')
+    parser.add_argument('--mse', type=Path, required=True, help='Morphology metrics CSV from the MSE-only CNN')
+    parser.add_argument('--grad', type=Path, required=True, help='Morphology metrics CSV from the gradient-loss CNN')
     parser.add_argument('--out', type=Path, default=Path('confronto_loss_morfologia'))
     parser.add_argument('--bootstrap', type=int, default=10000)
     parser.add_argument('--seed-bootstrap', type=int, default=2026)
     args = parser.parse_args()
     if args.bootstrap < 100:
-        parser.error('--bootstrap deve essere almeno 100')
+        parser.error('--bootstrap must be at least 100')
     mse = load_csv(args.mse)
     grad = load_csv(args.grad)
     if set(mse) != set(grad):
         only_mse = sorted(set(mse)-set(grad))
         only_grad = sorted(set(grad)-set(mse))
-        raise ValueError(f'Liste di galassie differenti! Solo MSE: {only_mse[:5]}; solo grad: {only_grad[:5]}')
+        raise ValueError(f'Different image sets! MSE only: {only_mse[:5]}; gradient loss only: {only_grad[:5]}')
     names = sorted(mse)
     for name in names:
         for key in BIC_KEYS:
             if not np.isclose(mse[name][key], grad[name][key], rtol=1e-7, atol=1e-9):
-                raise ValueError(f'Baseline bicubica non coerente: {name}, {key}')
+                raise ValueError(f'Inconsistent bicubic baseline: {name}, {key}')
 
     args.out.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(args.seed_bootstrap)
-    lines = [f'Confronto appaiato su {len(names)} images di validation',
-             'Differenza positiva = vantaggio della CNN con gradient loss.',
-             'Bootstrap 95% ricampionando le images appaiate, fixed model.',
-             'L\'IC does not include variabilita\' tra seed del training e non corregge per selection del modello sulla validation.']
+    lines = [f'Paired comparison on {len(names)} validation images',
+             'Positive values favor the CNN trained with the gradient loss.',
+             '95% paired bootstrap CI over images with fixed model weights.',
+             'The CI excludes training-seed variability and does not correct for validation model selection.']
     arrays = []
     output = []
     for label, col, direction, plotlabel in METRICS:
@@ -94,9 +94,9 @@ def main():
         lines.extend(['', label,
                       f'  CNN MSE:      mean={a.mean():.9f}',
                       f'  CNN GradLoss: mean={b.mean():.9f}',
-                      f'  Differenza favorevole a GradLoss: mean={d.mean():+.9f}; median={np.median(d):+.9f}',
-                      f'  IC bootstrap 95% della differenza mean: [{lo:+.9f}, {hi:+.9f}]',
-                      f'  GradLoss best / peggiore / pari: {won} / {lost} / {tied}',
+                      f'  Gradient-loss improvement: mean={d.mean():+.9f}; median={np.median(d):+.9f}',
+                      f'  95% bootstrap CI for mean difference: [{lo:+.9f}, {hi:+.9f}]',
+                      f'  Gradient loss better / worse / tied: {won} / {lost} / {tied}',
                       f'  Relative change (GradLoss − MSE)/MSE: {rel:+.4f}%'])
         arrays.append((d, plotlabel))
     report = '\n'.join(lines)+'\n'
@@ -125,11 +125,11 @@ def main():
         axes.set_xlabel(xlabel)
         axes.set_ylabel('Number of galaxies')
         axes.grid(alpha=.22)
-    fig.suptitle('Confronto appaiato delle loss: valori positivi favoriscono MSE + GradientL1')
+    fig.suptitle('Paired loss comparison: positive values favor MSE + GradientL1')
     fig.tight_layout()
     fig.savefig(args.out/'distribuzioni_differenze_loss.png', dpi=160)
     plt.close(fig)
-    print(f'Creati in {args.out.resolve()}: confronto_appaiato.txt, differenze_per_immagine.csv, distribuzioni_differenze_loss.png')
+    print(f'Files saved to {args.out.resolve()}: confronto_appaiato.txt, differenze_per_immagine.csv, distribuzioni_differenze_loss.png')
 
 if __name__=='__main__':
     main()

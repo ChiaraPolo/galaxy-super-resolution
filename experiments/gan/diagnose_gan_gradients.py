@@ -35,21 +35,21 @@ def grad_geometry(grad_a, grad_b):
 
 
 def main():
-    """Parse command-line options and run the complete analysis workflow."""
+    """Parse experiment options and execute the recorded analysis workflow."""
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--data', type=Path, required=True)
     p.add_argument('--pretrained', type=Path, required=True)
     p.add_argument('--gan-last', type=Path, required=True,
-                   help='Checkpoint gan_last.pt con lo stato del discriminatore')
+                   help='gan_last.pt checkpoint containing discriminator state')
     p.add_argument('--device', choices=('cpu', 'cuda', 'auto'), default='auto')
     p.add_argument('--samples', type=int, default=8)
     p.add_argument('--seed', type=int, default=250)
     p.add_argument('--weight', type=float, default=0.001,
-                   help='Peso della loss avversaria gia` provato')
+                   help='Adversarial-loss weight previously tested')
     p.add_argument('--out', type=Path, default=Path('diagnostica_pesi_gan'))
     args = p.parse_args()
     if args.samples < 1 or args.weight <= 0:
-        p.error('samples e weight must be positive')
+        p.error('samples and weight must be positive')
     if args.device == 'cuda' and not torch.cuda.is_available():
         p.error('CUDA is not available')
     device = torch.device('cuda' if args.device == 'cuda' or
@@ -60,7 +60,7 @@ def main():
     blocks = int(cnn['blocks'])
     disc_channels = int(gan['config']['disc_channels'])
     if int(gan['config']['channels']) != channels or int(gan['config']['blocks']) != blocks:
-        raise ValueError('Architetture CNN e generatore GAN incompatibili')
+        raise ValueError('Incompatible CNN and GAN generator architectures')
     G = GalaxySRCNN(channels=channels, num_blocks=blocks).to(device)
     G.load_state_dict(cnn['state_dict'])
     G.eval()
@@ -76,8 +76,8 @@ def main():
     rng = np.random.default_rng(args.seed)
     indices = rng.choice(len(ds), size=count, replace=False)
     rows = []
-    print(f'Diagnostica su {count} images di TRAIN; no weight updates, test NON letto.')
-    print(f'G: {channels} channels, {blocks} blocks; D: {disc_channels} channels di base, epoca {gan.get("epoch", "?")}')
+    print(f'Diagnostic on {count} training images; weights unchanged; test split not accessed.')
+    print(f'G: {channels} channels, {blocks} blocks; D: {disc_channels} base channels, epoch {gan.get("epoch", "?")}')
     for i, index in enumerate(indices, start=1):
         sample = ds[int(index)]
         bic = sample['bicubic'].unsqueeze(0).to(device)
@@ -96,7 +96,7 @@ def main():
         rows.append(row)
         print(f'{i:2d}/{count} {sample["filename"]}: '
               f'|g_adv|/|g_MSE|={ratio:.3g} ; '
-              f'lambda*rapporto={args.weight*ratio:.3g} ; cos={cosine:+.3f}')
+              f'lambda*ratio={args.weight*ratio:.3g} ; cos={cosine:+.3f}')
 
     args.out.mkdir(parents=True, exist_ok=True)
     with (args.out / 'rapporti_per_immagine.csv').open('w', newline='', encoding='utf-8') as f:
@@ -106,17 +106,17 @@ def main():
     cosine = np.array([r['cosine'] for r in rows])
     finite = ratios[np.isfinite(ratios) & (ratios > 0)]
     if not finite.size:
-        raise RuntimeError('Norme dei gradienti non utilizzabili: impossibile stimare i rapporti')
+        raise RuntimeError('Invalid gradient norms: cannot estimate the relative scale')
     med = float(np.median(finite))
     summary = '\n'.join([
-        f'Campioni training: {count}',
-        'D preso dall ultimo checkpoint GAN; G ripristinato dal pretraining MSE.',
-        'I pesi non sono stati modificati.',
-        f'Mediana |grad_adv|/|grad_MSE|: {med:.5g}',
-        f'Mediana (lambda={args.weight:g}) * |grad_adv|/|grad_MSE|: {args.weight*med:.5g}',
-        f'Mediana coseno tra gradienti: {float(np.median(cosine)):+.4f}',
-        f'Lambda indicativo per un rapporto delle norme del 5%: {0.05/med:.6g}',
-        f'Lambda indicativo per un rapporto delle norme del 10%: {0.10/med:.6g}',
+        f'Training samples: {count}',
+        'D loaded from a late GAN checkpoint; G restored from the MSE-pretrained CNN.',
+        'No model weights were modified.',
+        f'Median |grad_adv|/|grad_MSE|: {med:.5g}',
+        f'Median (lambda={args.weight:g}) * |grad_adv|/|grad_MSE|: {args.weight*med:.5g}',
+        f'Median cosine similarity between gradients: {float(np.median(cosine)):+.4f}',
+        f'Estimated lambda for a weighted gradient-norm ratio of 5%: {0.05/med:.6g}',
+        f'Estimated lambda for a weighted gradient-norm ratio of 10%: {0.10/med:.6g}',
         'WARNING: estimate from few images and a late D checkpoint; not a training-trajectory measurement or stability guarantee.',
     ])
     (args.out / 'riepilogo_gradienti.txt').write_text(summary + '\n', encoding='utf-8')

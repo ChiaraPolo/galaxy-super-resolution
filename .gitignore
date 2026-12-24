@@ -35,3 +35,11 @@ runs/
 *.pkl
 *.npy
 *.npz
+
+# Historical default output paths used by the command-line scripts
+risultati_*/
+analisi_morfologica/
+analisi_regioni/
+confronto_*/
+diagnostica_*/
+TNG-RealSR/

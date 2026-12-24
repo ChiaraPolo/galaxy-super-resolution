@@ -42,3 +42,11 @@ required.
 **Historical output compatibility:** some output filenames and CSV keys retain
 the Italian names used in the original experiments. This is intentional so
 historical saved tables can be compared without changing the scientific analysis.
+
+## Experimental status
+
+These scripts are preserved as **exploratory research code**. Do not infer
+that their outputs were used to select the CNN-only reported test results.
+The original published values require the corresponding training checkpoints
+and source dataset; optional training paths can be checked with `--help` and
+limited-batch smoke tests but are not independently validated on TNG-RealSR.

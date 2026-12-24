@@ -9,8 +9,13 @@ import torch
 
 
 class ConditionalPatchDiscriminator(nn.Module):
+    """Classify paired (bicubic, target-or-generated) 192x192 RGB patches.
+
+    The two RGB inputs are concatenated to six channels; stride-2 layers
+    produce a grid of real/fake logits rather than one global decision.
+    """
     def __init__(self, base_channels: int = 16):
-        """Initialize the module and its learnable layers or dataset metadata."""
+        """Construct the conditional discriminator with four convolutions."""
         super().__init__()
         if base_channels < 1:
             raise ValueError("base_channels must be positive")
@@ -28,5 +33,5 @@ class ConditionalPatchDiscriminator(nn.Module):
     def forward(self, bicubic: torch.Tensor, candidate: torch.Tensor) -> torch.Tensor:
         """Compute conditional real/fake patch logits from a paired input."""
         if bicubic.shape != candidate.shape:
-            raise ValueError(f"Shape input diverse: {bicubic.shape} vs {candidate.shape}")
+            raise ValueError(f"Input shapes differ: {bicubic.shape} vs {candidate.shape}")
         return self.net(torch.cat((bicubic, candidate), dim=1))

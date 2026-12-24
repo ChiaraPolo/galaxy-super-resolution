@@ -64,7 +64,7 @@ def process_pair(lr_path: Path, hr_path: Path):
 
 def plot_distributions(rows, out_dir: Path):
     """Plot distributions of image-level quality measurements."""
-    fields = [("mse", "MSE (scala [0, 1])"), ("psnr_db", "PSNR (dB)"), ("ssim", "SSIM")]
+    fields = [("mse", "MSE (scale [0, 1])"), ("psnr_db", "PSNR (dB)"), ("ssim", "SSIM")]
     fig, axes = plt.subplots(1, 3, figsize=(15, 4.3))
     for ax, (key, label) in zip(axes, fields):
         vals = np.array([r[key] for r in rows], dtype=float)
@@ -84,8 +84,8 @@ def plot_examples(rows, root: Path, split: str, out_dir: Path):
     # Validation examples are selected at low, median, and high bicubic SSIM.
     """Save side-by-side reconstructions for selected example images."""
     ordered = sorted(rows, key=lambda r: r["ssim"])
-    picks = [("SSIM più bassa", ordered[0]), ("SSIM median", ordered[len(ordered)//2]),
-             ("SSIM più alta", ordered[-1])]
+    picks = [("Lowest SSIM", ordered[0]), ("Median SSIM", ordered[len(ordered)//2]),
+             ("Highest SSIM", ordered[-1])]
     fig, axes = plt.subplots(3, 3, figsize=(11, 11))
     for row_idx, (label, record) in enumerate(picks):
         name = record["filename"]
@@ -107,7 +107,7 @@ def plot_examples(rows, root: Path, split: str, out_dir: Path):
 
 
 def main():
-    """Parse command-line options and run the complete analysis workflow."""
+    """Evaluate Pillow bicubic interpolation on the chosen data split."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=Path("~/ML/TNG-RealSR-main"))
     parser.add_argument("--out", type=Path, default=Path("risultati_bicubic"))
@@ -117,23 +117,23 @@ def main():
     root, out = args.data.expanduser(), args.out.expanduser()
     out.mkdir(parents=True, exist_ok=True)
     pairs = get_pairs(root, args.split)
-    print(f"Bicubic evaluation su split={args.split}: {len(pairs)} coppie")
+    print(f"Bicubic evaluation on split={args.split}: {len(pairs)} pairs")
 
     rows = []
     for i, (name, lr_path, hr_path) in enumerate(pairs, 1):
         metrics, _, _, _ = process_pair(lr_path, hr_path)
         rows.append({"filename": name, **metrics})
         if i % 100 == 0 or i == len(pairs):
-            print(f"  elaborate {i}/{len(pairs)} images")
+            print(f"  Processed {i}/{len(pairs)} images")
 
     with (out / "metriche_per_immagine.csv").open("w", newline="", encoding="utf-8") as file:
         writer = csv.DictWriter(file, fieldnames=["filename", "mse", "psnr_db", "ssim"])
         writer.writeheader()
         writer.writerows(rows)
 
-    lines = [f"Baseline bicubica | split: {args.split} | coppie: {len(rows)}",
+    lines = [f"Bicubic baseline | split: {args.split} | pairs: {len(rows)}",
              "Crops: none; bicubic via Pillow, RGB uint8 -> [0, 1]",
-             "MSE pixelwise su tutti i channels; PSNR MAX=1; SSIM RGB channel_axis=2, data_range=1.",
+             "MSE over all RGB pixels; PSNR peak value=1; RGB SSIM channel_axis=2, data_range=1.",
              "Per-image statistics (sample standard deviation ddof=1):", ""]
     for key, label in (("mse", "MSE"), ("psnr_db", "PSNR [dB]"), ("ssim", "SSIM")):
         vals = np.asarray([r[key] for r in rows], dtype=np.float64)
@@ -148,7 +148,7 @@ def main():
     plot_distributions(rows, out)
     if args.split == "val":
         plot_examples(rows, root, args.split, out)
-    print(f"Risultati in: {out.resolve()}")
+    print(f"Files saved to: {out.resolve()}")
 
 
 if __name__ == "__main__":

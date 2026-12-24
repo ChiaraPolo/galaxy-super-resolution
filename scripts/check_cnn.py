@@ -17,7 +17,7 @@ from cnn_model import GalaxySRCNN
 
 
 def main():
-    """Parse command-line options and run the complete analysis workflow."""
+    """Print dataset shapes, parameter count and zero-residual initialization checks."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--channels", type=int, default=64)

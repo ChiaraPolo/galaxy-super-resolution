@@ -82,7 +82,7 @@ def train_epoch(G, D, train_set, device, opt_g, opt_d, bce, args, epoch):
         loss_d = 0.5 * (bce(logits_real, torch.ones_like(logits_real)) +
                         bce(logits_fake, torch.zeros_like(logits_fake)))
         if not torch.isfinite(loss_d):
-            raise RuntimeError(f'Loss D non finita, epoca={epoch}, batch={n}')
+            raise RuntimeError(f'Non-finite discriminator loss, epoch={epoch}, batch={n}')
         loss_d.backward()
         opt_d.step()
         real_score = torch.sigmoid(logits_real.detach()).mean().item()
@@ -99,7 +99,7 @@ def train_epoch(G, D, train_set, device, opt_g, opt_d, bce, args, epoch):
         loss_adv = bce(gen_logits, torch.ones_like(gen_logits))
         loss_g = loss_mse + args.adv_weight * loss_adv
         if not torch.isfinite(loss_g):
-            raise RuntimeError(f'Loss G non finita, epoca={epoch}, batch={n}')
+            raise RuntimeError(f'Non-finite generator loss, epoch={epoch}, batch={n}')
         loss_g.backward()
         opt_g.step()
         D.requires_grad_(True)
@@ -156,9 +156,9 @@ def evaluate_and_save(G, pretrained, loader, device, out, max_batches=None):
         writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         writer.writeheader(); writer.writerows(rows)
     lines = [f'Validation: {len(rows)} images (NO test)',
-             'Metrics on RGB /255 NON clampati; SSIM RGB channel_axis=2; data_range=1.']
+             'Metrics on RGB /255 are NOT clipped; RGB SSIM channel_axis=2; data_range=1.']
     if max_batches is not None:
-        lines.append('PROVA TECNICA su un sottoinsieme: NON riportare questi valori come risultati scientifici.')
+        lines.append('TECHNICAL SMOKE TEST on a subset: do NOT report these values as scientific results.')
     for prefix in ('bicubic', 'cnn', 'gan'):
         lines.append(f'\n{prefix.upper()}')
         for name in ('mse','psnr_db','ssim'):
@@ -199,7 +199,7 @@ def write_history(history, out):
         ok = np.isfinite(vals)
         if ok.any():
             axes[2].plot(np.asarray(epochs)[ok], vals[ok], 'o-', label=key)
-    axes[2].set_title('Loss: scale diverse')
+    axes[2].set_title('Losses on different scales')
     if axes[2].lines:
         axes[2].legend(fontsize=7)
     for ax in axes:
@@ -214,12 +214,12 @@ def save_generator(G, path, channels, blocks, epoch, val_mse, kind):
 
 
 def main():
-    """Parse command-line options and run the complete analysis workflow."""
+    """Parse experiment options and execute the recorded analysis workflow."""
     p = argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--data', type=Path, required=True)
-    p.add_argument('--pretrained', type=Path, required=True,help='Checkpoint CNN a 32 channels')
+    p.add_argument('--pretrained', type=Path, required=True,help='Pretrained CNN checkpoint (typically 32 channels)')
     p.add_argument('--out',type=Path,default=Path('risultati_gan'))
-    p.add_argument('--resume',type=Path,default=None,help='gan_last.pt precedente; --epochs indica epochs totali')
+    p.add_argument('--resume',type=Path,default=None,help='Previous gan_last.pt checkpoint; --epochs is the total epoch count')
     p.add_argument('--device',choices=('auto','cpu','cuda'),default='auto')
     p.add_argument('--channels',type=int,default=32)
     p.add_argument('--blocks',type=int,default=4)
@@ -231,15 +231,15 @@ def main():
     p.add_argument('--adv-weight',type=float,default=1e-3)
     p.add_argument('--seed',type=int,default=42)
     p.add_argument('--num-workers',type=int,default=0)
-    p.add_argument('--max-train-batches',type=int,default=None,help='PROVA TECNICA')
-    p.add_argument('--max-val-batches',type=int,default=None,help='PROVA TECNICA')
+    p.add_argument('--max-train-batches',type=int,default=None,help='TECHNICAL SMOKE TEST')
+    p.add_argument('--max-val-batches',type=int,default=None,help='TECHNICAL SMOKE TEST')
     args = p.parse_args()
     if any(n <= 0 for n in (args.channels,args.blocks,args.disc_channels,args.batch_size,args.epochs,
                               args.lr_g,args.lr_d,args.adv_weight)) or args.num_workers < 0:
-        p.error('dimensioni, epochs, lr e adv-weight must be positive')
+        p.error('channel counts, epochs, learning rates, and adversarial weight must be positive')
     for n in (args.max_train_batches,args.max_val_batches):
         if n is not None and n < 1:
-            p.error('max-*-batches deve essere positivo')
+            p.error('max-*-batches must be positive')
     random.seed(args.seed); np.random.seed(args.seed); torch.manual_seed(args.seed)
     device = choose_device(args.device)
     if device.type == 'cuda':
@@ -248,9 +248,9 @@ def main():
     args.out = args.out.expanduser()
     args.pretrained = args.pretrained.expanduser()
     if not args.pretrained.is_file():
-        p.error(f'Checkpoint CNN non trovato: {args.pretrained}')
+        p.error(f'CNN checkpoint not found: {args.pretrained}')
     if (args.out/'gan_last.pt').exists() and args.resume is None:
-        p.error(f'{args.out}/gan_last.pt esiste gia`: per non sovrascrivere usa un nuovo --out oppure --resume')
+        p.error(f'{args.out}/gan_last.pt already exists: use a new --out path or --resume to avoid overwriting')
     args.out.mkdir(parents=True,exist_ok=True)
     train_set=GalaxySRDataset(args.data,'train')
     val_set=GalaxySRDataset(args.data,'val')
@@ -259,7 +259,7 @@ def main():
 
     source=torch.load(args.pretrained,map_location='cpu',weights_only=True)
     if source.get('channels') != args.channels or source.get('blocks') != args.blocks:
-        p.error(f"Il checkpoint di pretraining usa {source.get('channels')} channels e {source.get('blocks')} blocks: non corrisponde al generatore richiesto")
+        p.error(f"The pretrained checkpoint has {source.get('channels')} channels and {source.get('blocks')} blocks, incompatible with the requested generator")
     pretrained=GalaxySRCNN(args.channels,args.blocks).to(device)
     pretrained.load_state_dict(source['state_dict'])
     pretrained.eval()
@@ -284,28 +284,28 @@ def main():
         best_mse=ck['best_mse']
         history=ck['history']
         if ck['epoch'] >= args.epochs:
-            p.error(f"Checkpoint gia' all'epoca {ck['epoch']}; --epochs deve essere maggiore")
+            p.error(f"Checkpoint already at epoch {ck['epoch']}; --epochs must be greater")
         if args.max_train_batches is not None or args.max_val_batches is not None:
-            p.error('Non effettuare resume con max-*-batches')
+            p.error('Do not resume training with max-*-batches enabled')
         # Restore saved RNG state to make training resumption more reproducible.
         torch.set_rng_state(ck['rng_cpu'].cpu())
         if device.type=='cuda' and ck.get('rng_cuda') is not None:
             torch.cuda.set_rng_state(ck['rng_cuda'].cpu())
-        print(f"Riprendo dal checkpoint, epoca iniziale={start}")
+        print(f"Resuming from checkpoint, starting epoch={start}")
     else:
         initial_mse,initial_psnr=validate(G,val_loader,device,args.max_val_batches)
         history.append(dict(epoch=0,train_d=float('nan'),train_g_mse=float('nan'),
                             train_g_adv=float('nan'),train_g_total=float('nan'),
                             d_real_prob=float('nan'),d_fake_prob=float('nan'),
                             val_mse=initial_mse,val_psnr_db=initial_psnr))
-        print(f'CNN iniziale: val MSE={initial_mse:.6f}, PSNR={initial_psnr:.4f} dB')
+        print(f'Initial CNN: val MSE={initial_mse:.6f}, PSNR={initial_psnr:.4f} dB')
 
-    print(f'Train={len(train_set)}; Val={len(val_set)} (test NON letto)')
-    print(f'G: {sum(p.numel() for p in G.parameters()):,} parametri; '
-          f'D: {sum(p.numel() for p in D.parameters()):,} parametri')
+    print(f'Train={len(train_set)}; Val={len(val_set)} (test split not accessed)')
+    print(f'G: {sum(p.numel() for p in G.parameters()):,} parameters; '
+          f'D: {sum(p.numel() for p in D.parameters()):,} parameters')
     print(f'G loss = MSE + {args.adv_weight:g} * BCE_adv; lrG={args.lr_g:g}, lrD={args.lr_d:g}, batch={args.batch_size}')
     if args.max_train_batches or args.max_val_batches:
-        print('*** PROVA TECNICA: limited batches; metriche NON scientifiche ***')
+        print('*** TECHNICAL SMOKE TEST: limited batches; metrics are NOT scientific results ***')
 
     for epoch in range(start,args.epochs+1):
         stats=train_epoch(G,D,train_set,device,opt_g,opt_d,bce,args,epoch)
@@ -332,8 +332,8 @@ def main():
               f"| val MSE={val_mse:.6f} PSNR={val_psnr:.4f} dB",flush=True)
 
     evaluate_and_save(G,pretrained,val_loader,device,args.out,args.max_val_batches)
-    print('Risultati in:',args.out.resolve())
-    print('Per analyze_morphology.py usa:',(args.out/'final_gan.pt').resolve())
+    print('Files saved to:',args.out.resolve())
+    print('For analyze_morphology.py use:',(args.out/'final_gan.pt').resolve())
 
 
 if __name__=='__main__':

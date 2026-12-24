@@ -2,7 +2,7 @@
 
 **Supervised 2× galaxy image super-resolution with residual convolutional neural networks**, using the [TNG-RealSR](https://github.com/jiaweimmiao/TNG-RealSR) dataset. This repository reproduces the methodology of a computational project for *Machine Learning for Applied Physics and High Energy Physics*.
 
-> **Status:** Research-code release candidate. Core and exploratory scripts are separated; English comments/docstrings describe the implementation. The numerical methods are retained, but a full scientific re-run with the original dataset and checkpoints remains necessary before a verified reproduction claim. Results shown below were obtained in the original experiments, not rerun from scratch when preparing this repository.
+> **Status:** Reviewed research-code candidate. The original methods and saved output conventions are retained. The test suite checks mathematical invariants and synthetic-data execution; full reproduction of the published numerical values still requires the original TNG-RealSR data, archived checkpoints, and a matched environment. The results below come from the original project, not from synthetic smoke tests.
 
 ## Overview
 
@@ -57,12 +57,18 @@ The original project used 2,861 training, 358 validation, and 358 test pairs. Th
 
 ## Installation
 
-Python 3.10+ is recommended. Create a fresh virtual environment, then install dependencies:
+Python 3.10+ is recommended. Create a fresh virtual environment, then install dependencies. In **Windows PowerShell**, you can avoid execution-policy issues by calling the virtual-environment Python interpreter directly:
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+For **Linux/macOS**:
 
 ```bash
-python -m venv .venv
-# Linux/macOS: source .venv/bin/activate
-# Windows PowerShell: .venv\Scripts\Activate.ps1
+python3 -m venv .venv
+source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
@@ -70,7 +76,7 @@ PyTorch is installed from the default package index by the command above. For CU
 
 ## Quick start
 
-Commands below are run from the repository root. Replace the dataset path with your local location.
+Commands below are run from the repository root. Replace the dataset path with your local location. **Each example is a single line**, so it can be pasted into either PowerShell or Bash. On Windows, replace `python` with `.\.venv\Scripts\python.exe` if the virtual environment is not activated.
 
 **1. Inspect input data and model dimensions**
 
@@ -88,8 +94,7 @@ python scripts/bicubic_baseline.py --data data/TNG-RealSR --out outputs/bicubic 
 **3. Train the reference CNN32 (training/validation only)**
 
 ```bash
-python scripts/train_cnn.py --data data/TNG-RealSR --out outputs/cnn32 \
-  --channels 32 --blocks 4 --batch-size 2 --epochs 20 --lr 1e-4 --seed 42
+python scripts/train_cnn.py --data data/TNG-RealSR --out outputs/cnn32 --channels 32 --blocks 4 --batch-size 2 --epochs 20 --lr 1e-4 --seed 42
 ```
 
 The checkpoint is saved at `outputs/cnn32/best_cnn.pt` based on lowest validation MSE. Seed experiments also used 123 and 777 with the same configuration.
@@ -97,17 +102,14 @@ The checkpoint is saved at `outputs/cnn32/best_cnn.pt` based on lowest validatio
 **4. Run spatial diagnostics on the validation split**
 
 ```bash
-python scripts/analyze_regions.py --data data/TNG-RealSR \
-  --checkpoint outputs/cnn32/best_cnn.pt --out outputs/regions
-python scripts/analyze_morphology.py --data data/TNG-RealSR \
-  --checkpoint outputs/cnn32/best_cnn.pt --out outputs/morphology
+python scripts/analyze_regions.py --data data/TNG-RealSR --checkpoint outputs/cnn32/best_cnn.pt --out outputs/regions
+python scripts/analyze_morphology.py --data data/TNG-RealSR --checkpoint outputs/cnn32/best_cnn.pt --out outputs/morphology
 ```
 
 **5. Evaluate frozen models on the held-out test split (only after selection)**
 
 ```bash
-python scripts/evaluate_test.py --data data/TNG-RealSR \
-  --cnn outputs/cnn32/best_cnn.pt --out outputs/test_cnn32
+python scripts/evaluate_test.py --data data/TNG-RealSR --cnn outputs/cnn32/best_cnn.pt --out outputs/test_cnn32
 ```
 
 Optionally train a matching CNN64 with `--channels 64` and include it using `--cnn64 outputs/cnn64/best_cnn.pt`. The test script will not overwrite an existing report directory. **Do not adjust hyperparameters or select models based on test results.**
@@ -124,7 +126,7 @@ Optionally train a matching CNN64 with `--channels 64` and include it using `--c
 
 ## Scripts
 
-See [docs/SCRIPTS.md](docs/SCRIPTS.md) for execution order, [experiments/README.md](experiments/README.md) for optional studies, and [docs/GITHUB_UPLOAD.md](docs/GITHUB_UPLOAD.md) for manual GitHub publication. Core source files are located in `scripts/`. Exploratory code is physically separated under [`experiments/`](experiments/README.md), while reusing the shared model and dataset definitions.
+For a quick update to an already-created GitHub repository on Windows, see [docs/WINDOWS_UPDATE.md](docs/WINDOWS_UPDATE.md). See [docs/SCRIPTS.md](docs/SCRIPTS.md) for execution order, [experiments/README.md](experiments/README.md) for optional studies, and [docs/GITHUB_UPLOAD.md](docs/GITHUB_UPLOAD.md) for manual GitHub publication. Core source files are located in `scripts/`. Exploratory code is physically separated under [`experiments/`](experiments/README.md), while reusing the shared model and dataset definitions.
 
 The original experiment also explored a gradient-based loss and adversarial fine-tuning. These eight scripts are retained under [`experiments/`](experiments/README.md) for transparency but **are not necessary** for the CNN-only results above.
 
@@ -149,10 +151,10 @@ The original experiment also explored a gradient-based loss and adversarial fine
 
 ## Citation and licensing
 
-This code is a research release candidate. **A code license has not yet been selected**, and author attribution for `CITATION.cff` should be added before publication. See [docs/PUBLICATION_CHECKLIST.md](docs/PUBLICATION_CHECKLIST.md). Cite the source dataset independently of this repository.
+This code is a research release candidate. **A code license has not yet been selected.** A minimal [`CITATION.cff`](CITATION.cff) records the software title and author without implying a published paper or DOI. Check those details and choose a license before public release. See [docs/PUBLICATION_CHECKLIST.md](docs/PUBLICATION_CHECKLIST.md). Cite the source dataset independently of this repository.
 
 Paper manuscript: **in preparation**, not yet linked or assigned a DOI.
 
 ### Developer checks
 
-Run `python -m pip install -r requirements-dev.txt` and `python -m pytest -q` for unit tests. These check basic code consistency, not numerical reproduction of the complete scientific experiment.
+Run `python -m pip install -r requirements-dev.txt` and `python -m pytest -q` for the unit and integration test suite. Tests include synthetic LR/HR pairs and mathematical checks for model initialization, parameter counts, regional masks, and evaluation metrics. Passing these tests does not establish exact reproduction of the original dataset results.

@@ -84,8 +84,11 @@ def validate_epoch(model, loader, device, limit):
 
 
 def image_metrics(image: np.ndarray, reference: np.ndarray) -> tuple[float, float, float]:
-    # image and reference: float32 HWC RGB; never clip before metrics.
-    """Calculate pixel MSE, per-image PSNR, and RGB SSIM without clipping."""
+    """Calculate pixel MSE, per-image PSNR, and RGB SSIM without clipping.
+
+    Both inputs are HWC RGB intensities normalized by 255. This evaluation
+    does not clamp predicted values to the nominal [0, 1] input interval.
+    """
     delta = image.astype(np.float64) - reference.astype(np.float64)
     mse = float(np.mean(delta * delta))
     psnr = float("inf") if mse == 0 else float(-10.0 * np.log10(mse))
@@ -178,7 +181,7 @@ def plot_history(history, out: Path):
 
 
 def main():
-    """Parse command-line options and run the complete analysis workflow."""
+    """Train with MSE, select the lowest-validation-MSE checkpoint, and report it."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--out", type=Path, default=Path("risultati_cnn_base"))

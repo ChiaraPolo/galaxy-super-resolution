@@ -29,7 +29,7 @@ class GalaxySRDataset(Dataset):
     """
 
     def __init__(self, root: str | Path, split: str = "train") -> None:
-        """Validate the requested split and construct a sorted pair list."""
+        """Require matching LR/HR filenames and store pairs in sorted order."""
         if split not in {"train", "val", "test"}:
             raise ValueError("split must be 'train', 'val', or 'test'")
         root = Path(root).expanduser()

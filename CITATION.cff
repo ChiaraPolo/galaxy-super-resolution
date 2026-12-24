@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "Please cite the software repository and the original TNG-RealSR dataset when using this code."
+type: software
+title: "Residual CNNs for Galaxy Image Super-Resolution"
+authors:
+  - family-names: Polo
+    given-names: Chiara
+repository-code: "https://github.com/ChiaraPolo/galaxy-super-resolution"
+keywords:
+  - galaxy images
+  - super-resolution
+  - residual convolutional neural networks

@@ -42,13 +42,12 @@ def make_regions(height: int, width: int, center_radius: float, outer_radius: fl
     center = radius <= center_radius
     periphery = radius >= outer_radius
     if not center.any() or not periphery.any():
-        raise ValueError("Empty masks: check --r-center e --r-periphery")
+        raise ValueError("Empty masks: check --r-center and --r-periphery")
     return center, periphery
 
 
 def mse_masked(image: np.ndarray, reference: np.ndarray, mask: np.ndarray) -> float:
-    # Unclipped CHW RGB; average over selected pixels and channels.
-    """Compute channel-averaged RGB MSE within a Boolean spatial mask."""
+    """Compute an unclipped CHW RGB MSE over selected pixels and channels."""
     return float(np.mean((image[:, mask].astype(np.float64) -
                           reference[:, mask].astype(np.float64)) ** 2))
 
@@ -61,14 +60,14 @@ def psnr(mse: float) -> float:
 def summarize(rows: list[dict], outfile: Path, center_pixels: int, periphery_pixels: int):
     """Summarize paired central/peripheral improvements over validation images."""
     lines = [
-        f"Spatial validation analysis: {len(rows)} coppie",
+        f"Spatial validation analysis: {len(rows)} pairs",
         "MSE/PSNR are computed on unclipped RGB values divided by 255.",
         "The regions are geometric masks, not a galaxy segmentation.",
-        f"Pixel spaziali: centro={center_pixels}, periferia={periphery_pixels}.",
+        f"Spatial pixels: center={center_pixels}, periphery={periphery_pixels}.",
         "Bootstrap intervals: 95% confidence, paired resampling by image; descriptive only.",
     ]
     rng = np.random.default_rng(42)
-    for region, label in (("center", "REGIONE CENTRALE"), ("periphery", "REGIONE PERIFERICA")):
+    for region, label in (("center", "CENTRAL REGION"), ("periphery", "PERIPHERAL REGION")):
         bc = np.array([r[f"{region}_bic_mse"] for r in rows])
         cn = np.array([r[f"{region}_cnn_mse"] for r in rows])
         delta = np.array([r[f"{region}_delta_psnr_db"] for r in rows])
@@ -76,11 +75,11 @@ def summarize(rows: list[dict], outfile: Path, center_pixels: int, periphery_pix
         lo, hi = np.quantile(means, [0.025, 0.975])
         lines.extend([
             f"\n{label}",
-            f"  MSE bicubica mean = {bc.mean():.6f}",
+            f"  Bicubic mean MSE = {bc.mean():.6f}",
             f"  MSE CNN mean      = {cn.mean():.6f}",
             f"  Per-image PSNR improvement (CNN - bicubic), mean = {delta.mean():+.4f} dB",
             f"  Bootstrap interval for mean ΔPSNR = [{lo:+.4f}, {hi:+.4f}] dB",
-            f"  Images with Δ PSNR positivo: {(delta>0).sum()}/{len(delta)} ({100*(delta>0).mean():.1f}%)",
+            f"  Images with positive ΔPSNR: {(delta>0).sum()}/{len(delta)} ({100*(delta>0).mean():.1f}%)",
         ])
     message = "\n".join(lines) + "\n"
     outfile.write_text(message, encoding="utf-8")
@@ -90,12 +89,12 @@ def summarize(rows: list[dict], outfile: Path, center_pixels: int, periphery_pix
 def plot_distributions(rows: list[dict], out: Path):
     """Plot distributions of image-level quality measurements."""
     fig, ax = plt.subplots(figsize=(9, 5))
-    for region, label in (("center", "Zona centrale"), ("periphery", "Zona periferica")):
+    for region, label in (("center", "Central region"), ("periphery", "Peripheral region")):
         values = np.array([r[f"{region}_delta_psnr_db"] for r in rows])
         ax.hist(values, bins=30, histtype="step", linewidth=1.8, label=f"{label}, mean={values.mean():+.3f} dB")
     ax.axvline(0, color="black", linestyle="--", linewidth=1)
-    ax.set_xlabel("Δ PSNR = PSNR(CNN) − PSNR(bicubica) [dB]")
-    ax.set_ylabel("Numero di images")
+    ax.set_xlabel("Δ PSNR = PSNR(CNN) − PSNR(bicubic) [dB]")
+    ax.set_ylabel("Number of images")
     ax.set_title("Per-image PSNR improvement in geometric regions")
     ax.legend()
     ax.grid(alpha=.2)
@@ -126,7 +125,7 @@ def plot_examples(examples: list[tuple[str, np.ndarray, np.ndarray, np.ndarray]]
                                               outer_r, fill=False, edgecolor="yellow", lw=1))
         for j, err in enumerate(errors, start=3):
             axes[i, j].imshow(err, cmap="magma", vmin=0, vmax=vmax)
-            axes[i, j].set_title(("|Bic−HR| medio RGB" if j == 3 else "|CNN−HR| medio RGB") if i == 0 else "")
+            axes[i, j].set_title(("|Bic−HR| mean RGB" if j == 3 else "|CNN−HR| mean RGB") if i == 0 else "")
             axes[i, j].axis("off")
         axes[i, 0].text(0, -7, filename, fontsize=8)
     fig.suptitle("Geometric masks: cyan circle = center; outside yellow circle = periphery")
@@ -137,7 +136,7 @@ def plot_examples(examples: list[tuple[str, np.ndarray, np.ndarray, np.ndarray]]
 
 @torch.no_grad()
 def main():
-    """Parse command-line options and run the complete analysis workflow."""
+    """Measure validation PSNR in two predefined geometric regions."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--checkpoint", type=Path, required=True)
@@ -148,7 +147,7 @@ def main():
     parser.add_argument("--r-periphery", type=float, default=72)
     args = parser.parse_args()
     if args.batch_size < 1 or args.r_center <= 0 or args.r_periphery <= args.r_center:
-        parser.error("Richiesti batch-size >=1 e 0 < r-center < r-periphery")
+        parser.error("Require batch-size >= 1 and 0 < r-center < r-periphery")
     device = choose_device(args.device)
     out = args.out.expanduser()
     out.mkdir(parents=True, exist_ok=True)
@@ -192,7 +191,7 @@ def main():
     indices = np.argsort([r["center_delta_psnr_db"] for r in rows])
     selection = sorted({int(indices[0]), int(indices[len(indices)//2]), int(indices[-1])})
     plot_examples([candidates[k] for k in selection], args.r_center, args.r_periphery, out)
-    print(f"Creati in {out.resolve()}: riepilogo_regioni.txt, metriche_regioni_per_immagine.csv, "
+    print(f"Files saved to {out.resolve()}: riepilogo_regioni.txt, metriche_regioni_per_immagine.csv, "
           "delta_psnr_regioni.png, confronti_regioni.png")
 
 

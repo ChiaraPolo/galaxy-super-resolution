@@ -55,7 +55,7 @@ def masks(h: int, w: int, radius: float, halfwidth: int, max_r: float, dr: float
         edges = np.r_[edges, max_r]
     rings = [(rr >= a) & (rr < b) for a, b in zip(edges[:-1], edges[1:])]
     if len(rings) == 0 or any(not ring.any() for ring in rings):
-        raise ValueError("Empty radial annuli: check max_r e dr")
+        raise ValueError("Empty radial annuli: check max_r and dr")
     centers = (edges[:-1] + edges[1:]) / 2
     return roi, circle, rings, centers
 
@@ -66,8 +66,11 @@ def central_ssim(pred: np.ndarray, hr: np.ndarray, roi) -> float:
 
 
 def profile(image: np.ndarray, rings) -> np.ndarray:
-    # Average PNG RGB intensities (not calibrated physical flux).
-    """Average RGB intensity within each concentric radial annulus."""
+    """Return one mean RGB intensity per annulus, without Gaussian smoothing.
+
+    The pixelwise arithmetic mean of R, G and B is used as an intensity
+    proxy; it is not photometrically calibrated surface brightness.
+    """
     intensity = np.mean(image.astype(np.float64), axis=2)
     return np.array([intensity[m].mean() for m in rings])
 
@@ -82,8 +85,11 @@ def gradient_xy(image: np.ndarray, sigma: float):
 
 def grad_mae(dx: np.ndarray, dy: np.ndarray, hx: np.ndarray, hy: np.ndarray,
              mask: np.ndarray) -> float:
-    # Mean the absolute gradient-component errors over pixels and RGB channels.
-    """Average the absolute RGB gradient discrepancies over a spatial mask."""
+    """Average |Dx(pred) - Dx(HR)| and |Dy(pred) - Dy(HR)| in the mask.
+
+    The two directional component errors are averaged equally, with all
+    three RGB channels included. Input gradients must use identical sigma.
+    """
     return float((np.abs(dx[mask] - hx[mask]).mean() +
                   np.abs(dy[mask] - hy[mask]).mean()) / 2)
 
@@ -135,8 +141,8 @@ def plot_histograms(rows, out: Path):
     """Plot the measured distributions for the selected image split."""
     specs = [
         ("delta_ssim_centro", "ΔCentral-crop SSIM"),
-        ("gain_grad_mae", "Gradient error: bicubica − CNN"),
-        ("gain_profilo_rmse", "RMSE profilo: bicubica − CNN"),
+        ("gain_grad_mae", "Gradient error: bicubic − CNN"),
+        ("gain_profilo_rmse", "Radial-profile RMSE: bicubic − CNN"),
     ]
     fig, axes = plt.subplots(1, 3, figsize=(14, 4))
     for ax, (key, title) in zip(axes, specs):
@@ -171,7 +177,7 @@ def show_examples(model, data, device, rows, out: Path, args):
         ax = axes_p[i, 0]
         for im, lab in ((hr, "HR target"), (bic, "Bicubic"), (cn, "CNN")):
             ax.plot(rcenter, profile(im, rings), label=lab)
-        ax.set_ylabel("Mean RGB /255")
+        ax.set_ylabel("Mean RGB intensity / 255")
         ax.set_xlabel("Radius from the image center (pixel)")
         ax.set_title(f"{datum['filename']} | percentile ΔSSIM ~ {int((.1,.5,.9)[i]*100)}")
         ax.legend()
@@ -187,7 +193,7 @@ def show_examples(model, data, device, rows, out: Path, args):
             axes_g[i, j].imshow(np.clip(im, 0, 1), interpolation="nearest")
             axes_g[i, j].set_title(title if i == 0 else "")
             axes_g[i, j].axis("off")
-        for j, (im, title) in enumerate(((err_b, "Gradient error bicubica"), (err_c, "Gradient error CNN")), start=3):
+        for j, (im, title) in enumerate(((err_b, "Bicubic gradient error"), (err_c, "Gradient error CNN")), start=3):
             axes_g[i, j].imshow(im, cmap="magma", vmin=0, vmax=vmax, interpolation="nearest")
             axes_g[i, j].set_title(title if i == 0 else "")
             axes_g[i, j].axis("off")
@@ -200,12 +206,12 @@ def show_examples(model, data, device, rows, out: Path, args):
     fig_g.tight_layout()
     fig_g.savefig(out / "mappe_gradienti.png", dpi=145)
     plt.close(fig_g)
-    print("Selected examples (percentiles 10/50/90 della ΔCentral SSIM):", ", ".join(rows[k]["filename"] for k in picks))
+    print("Selected examples (percentiles 10/50/90 of central ΔSSIM):", ", ".join(rows[k]["filename"] for k in picks))
 
 
 @torch.no_grad()
 def main():
-    """Parse command-line options and run the complete analysis workflow."""
+    """Compute and save validation-only central SSIM, gradients, and profiles."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--checkpoint", type=Path, required=True)
@@ -261,7 +267,7 @@ def main():
                              grad_mae_bic=gb, grad_mae_cnn=gc, gain_grad_mae=gb-gc,
                              profilo_rmse_bic=rb, profilo_rmse_cnn=rc, gain_profilo_rmse=rb-rc))
     if not rows:
-        raise ValueError("Validation set vuoto")
+        raise ValueError("Empty validation set")
     with (out / "metriche_morfologia_per_immagine.csv").open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0]))
         writer.writeheader()
