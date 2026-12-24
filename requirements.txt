@@ -1,0 +1,9 @@
+# CPU or CUDA PyTorch build should be selected for the target system.
+# Tested in this preparation environment with PyTorch 2.10 (CPU), NumPy 2.3,
+# SciPy 1.17, scikit-image 0.26, Pillow 12.3, and Matplotlib 3.10.
+torch>=2.2,<3
+numpy>=1.26,<3
+Pillow>=10,<13
+matplotlib>=3.7,<4
+scikit-image>=0.21,<1
+scipy>=1.11,<2
