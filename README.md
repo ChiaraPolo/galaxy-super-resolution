@@ -2,7 +2,7 @@
 
 **Supervised 2× galaxy image super-resolution with residual convolutional neural networks**, using the [TNG-RealSR](https://github.com/jiaweimmiao/TNG-RealSR) dataset. This repository reproduces the methodology of a computational project for *Machine Learning for Applied Physics and High Energy Physics*.
 
-> **Status:** Reviewed research-code candidate. The original methods and saved output conventions are retained. The test suite checks mathematical invariants and synthetic-data execution; full reproduction of the published numerical values still requires the original TNG-RealSR data, archived checkpoints, and a matched environment. The results below come from the original project, not from synthetic smoke tests.
+> **Reproducibility:** The repository contains the research code and automated tests, but not the original TNG-RealSR images or the trained checkpoints used for the results below. The tests verify mathematical invariants and execution on synthetic data; they do not establish numerical reproduction of the original experiments. Reported results are from the original evaluation.
 
 ## Overview
 
@@ -14,9 +14,9 @@ LR (96 × 96 RGB) -> bicubic (192 × 192 RGB) -> residual CNN -> predicted resid
                              +-----------------------------------+ -> SR (192 × 192 RGB)
 ```
 
-\[I_{\mathrm{SR}} = I_{\mathrm{bicubic}} + R_\theta(I_{\mathrm{bicubic}}).\]
+$$I_{\mathrm{SR}} = I_{\mathrm{bicubic}} + R_\theta(I_{\mathrm{bicubic}}).$$
 
-Our reference model contains 4 residual blocks, 32 feature channels, 3 × 3 convolutions, and **75,747 trainable parameters**. The first convolution and each residual block contain ReLU activations; there is no final output activation. All convolution strides are 1 with 1-pixel padding. The final RGB convolution is zero-initialized, making the initial output equal to bicubic interpolation.
+The reference model contains 4 residual blocks, 32 feature channels, 3 × 3 convolutions, and **75,747 trainable parameters**. The first convolution and each residual block contain ReLU activations; there is no final output activation. All convolution strides are 1 with 1-pixel padding. The final RGB convolution is zero-initialized, making the initial output equal to bicubic interpolation.
 
 ## Main results
 
@@ -53,7 +53,7 @@ data/TNG-RealSR/
     └── HR/
 ```
 
-The original project used 2,861 training, 358 validation, and 358 test pairs. The file pairing is based on matching PNG filenames. We checked ID overlap as derived from filenames; this does not prove complete physical independence of underlying simulated galaxies.
+The original project used 2,861 training, 358 validation, and 358 test pairs. The file pairing is based on matching PNG filenames. Filename-derived source identifiers were checked for cross-split overlap; this does not establish complete physical independence of the underlying simulated galaxies.
 
 ## Installation
 
@@ -126,7 +126,7 @@ Optionally train a matching CNN64 with `--channels 64` and include it using `--c
 
 ## Scripts
 
-For a quick update to an already-created GitHub repository on Windows, see [docs/WINDOWS_UPDATE.md](docs/WINDOWS_UPDATE.md). See [docs/SCRIPTS.md](docs/SCRIPTS.md) for execution order, [experiments/README.md](experiments/README.md) for optional studies, and [docs/GITHUB_UPLOAD.md](docs/GITHUB_UPLOAD.md) for manual GitHub publication. Core source files are located in `scripts/`. Exploratory code is physically separated under [`experiments/`](experiments/README.md), while reusing the shared model and dataset definitions.
+Core source files are located in [`scripts/`](scripts/). See [docs/SCRIPTS.md](docs/SCRIPTS.md) for their purpose and execution order. Exploratory studies are separated under [`experiments/`](experiments/README.md), where the additional loss-function and adversarial-training scripts are documented. The optional experiments reuse the main model and dataset definitions.
 
 The original experiment also explored a gradient-based loss and adversarial fine-tuning. These eight scripts are retained under [`experiments/`](experiments/README.md) for transparency but **are not necessary** for the CNN-only results above.
 
@@ -151,9 +151,9 @@ The original experiment also explored a gradient-based loss and adversarial fine
 
 ## Citation and licensing
 
-This code is a research release candidate. **A code license has not yet been selected.** A minimal [`CITATION.cff`](CITATION.cff) records the software title and author without implying a published paper or DOI. Check those details and choose a license before public release. See [docs/PUBLICATION_CHECKLIST.md](docs/PUBLICATION_CHECKLIST.md). Cite the source dataset independently of this repository.
+The original code and documentation in this repository are released under the [MIT License](LICENSE), Copyright (c) 2026 Chiara Polo. This license **does not extend to the TNG-RealSR dataset or other third-party materials**, which are obtained separately under their own terms.
 
-Paper manuscript: **in preparation**, not yet linked or assigned a DOI.
+For software attribution, see [`CITATION.cff`](CITATION.cff). Please cite the original [TNG-RealSR publication](https://doi.org/10.1088/1674-4527/ae3bdc) independently when using the dataset. A manuscript describing the experiments is in preparation; no manuscript DOI is claimed.
 
 ### Developer checks
 

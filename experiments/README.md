@@ -47,6 +47,7 @@ historical saved tables can be compared without changing the scientific analysis
 
 These scripts are preserved as **exploratory research code**. Do not infer
 that their outputs were used to select the CNN-only reported test results.
-The original published values require the corresponding training checkpoints
-and source dataset; optional training paths can be checked with `--help` and
-limited-batch smoke tests but are not independently validated on TNG-RealSR.
+Reproducing the original experimental values requires the relevant training
+checkpoints, source dataset, and compatible software environment. Optional
+training paths were checked with `--help` and small synthetic-data smoke tests,
+but have not been independently validated on TNG-RealSR.
